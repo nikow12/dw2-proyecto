@@ -1,6 +1,6 @@
-# NOVA Stock
+# Casa Verde Stock
 
-NOVA Stock es una aplicación frontend ligera para administrar el inventario de una tienda y taller tecnológico. Permite registrar productos, editar existencias, filtrar por categoría, detectar niveles bajos de stock y calcular el valor total del inventario en bolivianos.
+Casa Verde Stock es una aplicación frontend ligera para administrar el inventario de un vivero y tienda de jardinería. Permite registrar plantas, semillas, sustratos, herramientas e insumos; editar existencias, filtrar por categoría, detectar niveles bajos de stock y calcular el valor total del inventario en bolivianos.
 
 Incluye un asistente de inventario conectado opcionalmente a Ollama. La aplicación detecta los modelos disponibles en Ollama y prioriza modelos Qwen cuando están instalados. Si Ollama no está disponible, muestra sugerencias locales basadas en el stock mínimo y objetivo.
 
@@ -29,6 +29,6 @@ La versión lista para publicar se genera en `dist/`. Puede servirse con Nginx, 
 
 ## Ollama
 
-La interfaz consulta por defecto `http://127.0.0.1:11434`. También puede configurarse otra URL usando `VITE_OLLAMA_URL`. Para usuarios en otras máquinas se recomienda colocar Ollama detrás de un proxy o backend, en lugar de exponer directamente su puerto.
+El chatbot ofrece un selector entre dos destinos: `Ollama del servidor (Nginx)` usa la ruta `/ollama` del servidor que publica la página; `Ollama de este equipo` usa `http://127.0.0.1:11434` en el equipo que abrió el navegador. Para cambiar la ruta del servidor se puede definir `VITE_OLLAMA_SERVER_URL` durante la compilación. Nginx debe reenviar `/ollama/` hacia el Ollama del servidor.
 
 Los productos se guardan localmente en el navegador mediante `localStorage`; no existe una base de datos incluida en este proyecto.
