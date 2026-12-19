@@ -67,59 +67,13 @@ npm run dev -- --host 0.0.0.0
 npm run build
 ```
 
-Los archivos optimizados quedan en `dist/`. Esa carpeta es suficiente para publicarla con Nginx; no es necesario copiar `node_modules/` al servidor estático.
+Los archivos optimizados quedan en `dist/`.
 
 Para revisar la compilación localmente:
 
 ```bash
 npm run preview
 ```
-
-## Configuración de Ollama
-
-La interfaz tiene dos opciones:
-
-- **Ollama del equipo local**: usa `http://127.0.0.1:11434` en la máquina que abrió el navegador.
-- **Ollama del servidor**: usa la ruta `/ollama` del servidor que publica la página.
-
-Para el modo servidor, Nginx debe reenviar la ruta al Ollama local del servidor:
-
-```nginx
-location /ollama/ {
-    proxy_pass http://127.0.0.1:11434/;
-    proxy_http_version 1.1;
-    proxy_set_header Host $host;
-    proxy_set_header X-Real-IP $remote_addr;
-}
-```
-
-El frontend usa `/ollama` por defecto. Si la ruta es diferente, define `VITE_OLLAMA_SERVER_URL` antes de compilar. No se recomienda exponer directamente el puerto `11434` a toda la red.
-
-## Publicación con Nginx en el puerto 8080
-
-Después de `npm run build`, copia el contenido de `dist/` a la carpeta pública de Nginx, por ejemplo `/usr/share/nginx/html/`.
-
-```nginx
-server {
-    listen 8080;
-    server_name _;
-    root /usr/share/nginx/html;
-    index index.html;
-
-    location / {
-        try_files $uri $uri/ /index.html;
-    }
-
-    location /ollama/ {
-        proxy_pass http://127.0.0.1:11434/;
-        proxy_http_version 1.1;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-}
-```
-
-Los usuarios podrán acceder con `http://IP_DEL_SERVIDOR:8080`.
 
 ## Datos del inventario
 
