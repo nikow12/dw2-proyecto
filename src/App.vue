@@ -20,7 +20,6 @@ const seed = [
   { id: 15, name: 'Disco de corte para metal', category: 'Accesorios eléctricos', brand: 'Dewalt', price: 22, stock: 12, min: 6, target: 24 }
 ]
 const products = ref(JSON.parse(localStorage.getItem('punto-firme-products-v4') || 'null') || seed)
-const ollamaServerBase = import.meta.env.VITE_OLLAMA_SERVER_URL || '/ollama'
 const ollamaLocalBase = 'http://127.0.0.1:11434'
 watch(products, v => localStorage.setItem('punto-firme-products-v4', JSON.stringify(v)), { deep: true })
 const form = ref({ name: '', category: '', brand: '', price: '', stock: '', min: 3, target: 10 })
@@ -29,8 +28,7 @@ const darkMode = ref(localStorage.getItem('nova-theme') !== 'light')
 const messages = ref([{ role: 'assistant', text: '¡Hola! Soy tu asistente de inventario. Pregúntame qué comprar, qué productos están por agotarse o cómo organizar tus categorías.' }])
 const aiSuggestions = ref([])
 const prompt = ref(''); const loading = ref(false); const ollamaStatus = ref('Detectando Ollama…'); const ollamaModel = ref('')
-const ollamaTarget = ref(localStorage.getItem('ollama-target') || 'server')
-const ollamaBase = computed(() => ollamaTarget.value === 'local' ? ollamaLocalBase : ollamaServerBase)
+const ollamaBase = ollamaLocalBase
 const categories = computed(() => ['Todas', ...new Set(products.value.map(p => p.category))])
 const filtered = computed(() => products.value.filter(p => (category.value === 'Todas' || p.category === category.value) && `${p.name} ${p.brand} ${p.category}`.toLowerCase().includes(search.value.toLowerCase())))
 const lowStock = computed(() => products.value.filter(p => p.stock <= p.min))
@@ -49,7 +47,6 @@ function editProduct(p) { editing.value = p.id; form.value = { ...p }; window.sc
 function removeProduct(id) { products.value = products.value.filter(p => p.id !== id) }
 function cancelEdit() { editing.value = null; form.value = { name: '', category: '', brand: '', price: '', stock: '', min: 3, target: 10 } }
 function toggleTheme() { darkMode.value = !darkMode.value; localStorage.setItem('nova-theme', darkMode.value ? 'dark' : 'light') }
-function changeOllamaTarget() { localStorage.setItem('ollama-target', ollamaTarget.value); ollamaModel.value = ''; ollamaStatus.value = 'Detectando Ollama…'; detectOllama() }
 function formatMessage(text) { return text.split(/\n+/).map(line => line.trim()).filter(Boolean) }
 function extractSuggestedProducts(answer, question) {
   const normalized = `${answer} ${question}`.toLowerCase()
@@ -59,18 +56,18 @@ function extractSuggestedProducts(answer, question) {
 }
 async function askAI(text = prompt.value) { if (!text.trim() || loading.value) return; messages.value.push({ role: 'user', text }); messages.value = messages.value.slice(-12); prompt.value = ''; loading.value = true
   const context = `Productos registrados: ${products.value.length}. Unidades: ${units.value}. Por reponer: ${lowStock.value.length}.\n${lowStock.value.slice(0, 8).map(p => `${p.name}: ${p.stock} u. (mín. ${p.min}, objetivo ${p.target})`).join('\n')}`
-  try { const r = await fetch(`${ollamaBase.value}/api/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: ollamaModel.value || 'qwen3:4b', stream: false, options: { num_ctx: 2048, temperature: 0.25 }, prompt: `Eres un asesor de inventario para una ferretería. Responde en español, breve, claro y con saltos de línea. Menciona exactamente los nombres de los productos recomendados. No repitas el inventario completo. Contexto:\n${context}\nPregunta: ${text}` }) }); if (!r.ok) throw Error(); const data = await r.json(); extractSuggestedProducts(data.response || '', text); messages.value.push({ role: 'assistant', text: aiSuggestions.value.length ? 'Actualicé la sección “Sugerencias de la IA” con los productos recomendados.' : data.response }); messages.value = messages.value.slice(-12); ollamaStatus.value = `Ollama conectado · ${ollamaModel.value || 'qwen3:4b'}` } catch { aiSuggestions.value = lowStock.value.slice(0, 6); messages.value.push({ role: 'assistant', text: 'No pude conectar con Ollama. Actualicé la sección de sugerencias con los productos que están por reponer.' }); messages.value = messages.value.slice(-12); ollamaStatus.value = 'Ollama no disponible' } finally { loading.value = false }
+  try { const r = await fetch(`${ollamaBase}/api/generate`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: ollamaModel.value || 'qwen3:4b', stream: false, options: { num_ctx: 2048, temperature: 0.25 }, prompt: `Eres un asesor de inventario para una ferretería. Responde en español, breve, claro y con saltos de línea. Menciona exactamente los nombres de los productos recomendados. No repitas el inventario completo. Contexto:\n${context}\nPregunta: ${text}` }) }); if (!r.ok) throw Error(); const data = await r.json(); extractSuggestedProducts(data.response || '', text); messages.value.push({ role: 'assistant', text: aiSuggestions.value.length ? 'Actualicé la sección “Sugerencias de la IA” con los productos recomendados.' : data.response }); messages.value = messages.value.slice(-12); ollamaStatus.value = `Ollama conectado · ${ollamaModel.value || 'qwen3:4b'}` } catch { aiSuggestions.value = lowStock.value.slice(0, 6); messages.value.push({ role: 'assistant', text: 'No pude conectar con Ollama. Actualicé la sección de sugerencias con los productos que están por reponer.' }); messages.value = messages.value.slice(-12); ollamaStatus.value = 'Ollama no disponible' } finally { loading.value = false }
 }
 function suggestion(p) { return `¿Cuánto debo comprar de ${p.name}?` }
 async function detectOllama() {
   try {
-    const r = await fetch(`${ollamaBase.value}/api/tags`, { signal: AbortSignal.timeout(1800) })
+    const r = await fetch(`${ollamaBase}/api/tags`, { signal: AbortSignal.timeout(1800) })
     if (!r.ok) throw Error()
     const data = await r.json(); const models = (data.models || []).map(m => m.name).filter(Boolean)
     if (!models.length) throw Error()
     ollamaModel.value = models.find(m => m.toLowerCase().includes('qwen')) || models[0]
-    ollamaStatus.value = `${ollamaTarget.value === 'server' ? 'Servidor' : 'Este equipo'} · ${ollamaModel.value}`
-  } catch { ollamaStatus.value = `${ollamaTarget.value === 'server' ? 'Servidor' : 'Este equipo'} sin Ollama` }
+    ollamaStatus.value = `Ollama local · ${ollamaModel.value}`
+  } catch { ollamaStatus.value = 'Ollama local no disponible' }
 }
 onMounted(detectOllama)
 </script>
@@ -90,5 +87,4 @@ onMounted(detectOllama)
     </main>
     <div v-if="showChat" class="overlay" @click.self="showChat = false"><aside class="chat"><div class="chat-head"><div class="bot-avatar"><Bot :size="20" /></div><div><b>Asistente de inventario</b><small><i></i>{{ ollamaStatus }}</small></div><button class="icon-btn" @click="showChat = false"><X :size="18" /></button></div><div class="messages"><div v-for="(m, i) in messages" :key="i" :class="['message', m.role]"><span v-if="m.role === 'assistant'" class="mini-bot"><Bot :size="13" /></span><span v-for="(line, j) in formatMessage(m.text)" :key="j" class="chat-line">{{ line }}</span></div><div v-if="loading" class="message assistant"><RefreshCw class="spin" :size="15" /> Pensando…</div></div><div class="quick"><button @click="askAI('¿Qué productos debería comprar primero?')">¿Qué compro primero?</button><button @click="askAI('Dame un resumen del inventario')">Resumen rápido</button></div><form class="chat-input" @submit.prevent="askAI()"><input v-model="prompt" placeholder="Escribe tu pregunta…" /><button class="send" :disabled="loading"><Send :size="17" /></button></form><small class="privacy">La consulta se realiza en tu Ollama local. Tus datos no salen de este equipo.</small></aside></div>
   </div>
-  <div v-if="showChat" class="ollama-choice-float"><label>Conectar con Ollama<select v-model="ollamaTarget" @change="changeOllamaTarget"><option value="server">Ollama del servidor (Nginx)</option><option value="local">Ollama de este equipo</option></select></label><small>{{ ollamaTarget === 'server' ? 'Servidor mediante /ollama' : 'Ollama de esta máquina' }}</small></div>
 </template>

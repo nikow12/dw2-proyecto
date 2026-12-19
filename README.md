@@ -11,7 +11,7 @@ La aplicación incluye:
 - Sugerencias de reposición.
 - Tema claro y oscuro.
 - Asistente conectado opcionalmente a Ollama.
-- Selector entre Ollama del servidor y Ollama del equipo local.
+- Consulta opcional a Ollama local.
 
 ## Requisitos previos
 
@@ -28,7 +28,7 @@ Descarga Node.js desde https://nodejs.org/.
 
 ### Ollama
 
-Ollama es opcional. La aplicación funciona sin él utilizando sugerencias locales, pero se necesita para consultar un modelo de lenguaje.
+Ollama es opcional. La aplicación funciona sin él utilizando sugerencias locales, pero se necesita para consultar un modelo de lenguaje desde el mismo equipo donde se abre la página.
 
 Descarga Ollama desde https://ollama.com/download y luego instala un modelo:
 
@@ -37,7 +37,7 @@ ollama pull qwen3:4b
 ollama list
 ```
 
-Ollama normalmente atiende en `http://127.0.0.1:11434`.
+Ollama normalmente atiende en `http://127.0.0.1:11434`. El frontend se conecta únicamente a esa dirección local; no incluye proxy ni backend.
 
 ## Instalación
 
