@@ -1,3 +1,4 @@
+# Gitignore actualizado para Punto Firme
 node_modules/
 dist/
 .env
