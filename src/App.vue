@@ -50,6 +50,8 @@ function toggleTheme() { darkMode.value = !darkMode.value; localStorage.setItem(
 function formatMessage(text) { return text.split(/\n+/).map(line => line.trim()).filter(Boolean) }
 function cleanAnswer(text) {
   let answer = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
+  const reasoningLine = /^(okay|ok|so|first|second|wait|let me|the user|the inventory|the problem|i need|i should|this means|based on|to answer|now i|let's|alright|hmm)[,:.!?\s]/i
+  answer = answer.split(/\r?\n/).filter(line => !reasoningLine.test(line.trim())).join('\n').trim()
   const markers = [...answer.matchAll(/(?:^|\n)(Ollama\s+(?:es|permite|ejecuta|funciona)|En pocas palabras[:,]?)/gi)]
   if (markers.length && /(?:Okay|Wait|The user|Let me|Hmm|First,|So I need)/i.test(answer.slice(0, markers[0].index))) answer = answer.slice(markers[markers.length - 1].index).trim()
   return answer.replace(/^答[:：]\s*/i, '').trim()
