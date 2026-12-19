@@ -48,19 +48,11 @@ function removeProduct(id) { products.value = products.value.filter(p => p.id !=
 function cancelEdit() { editing.value = null; form.value = { name: '', category: '', brand: '', price: '', stock: '', min: 3, target: 10 } }
 function toggleTheme() { darkMode.value = !darkMode.value; localStorage.setItem('nova-theme', darkMode.value ? 'dark' : 'light') }
 function formatMessage(text) { return text.split(/\n+/).map(line => line.trim()).filter(Boolean) }
-function cleanAnswer(text, question = '') {
-  let answer = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').replace(/<\|thinking\|>[\s\S]*?<\|end\|>/gi, '').trim()
-  const arithmetic = question.replace(/,/g, '.').match(/(-?\d+(?:\.\d+)?)\s*([+\-*x×÷/])\s*(-?\d+(?:\.\d+)?)/)
-  if (arithmetic && /(?:equals|is|=)/i.test(answer)) {
-    const [, left, operator, right] = arithmetic; const a = Number(left); const b = Number(right); const result = operator === '+' ? a + b : operator === '-' ? a - b : operator === '/' || operator === '÷' ? a / b : a * b
-    return `El resultado es ${Number.isInteger(result) ? result : result.toFixed(2)}.`
-  }
-  const reasoningLine = /^(okay|ok|so|first|second|wait|let me|the user|the inventory|the problem|i need|i should|this means|based on|to answer|now i|let's|alright|hmm|the instructions|the answer|the products|for each product|the context|in spanish|but)[,:.!?\s]/i
-  answer = answer.split(/\r?\n/).filter(line => !reasoningLine.test(line.trim())).join('\n').trim()
-  answer = answer.replace(/\s+(Okay|So|First|Wait|Let me|The user|The instructions|The inventory|The answer|The products|For each product|But)\b[\s\S]*$/i, '').trim()
+function cleanAnswer(text) {
+  let answer = String(text || '').replace(/<think>[\s\S]*?<\/think>/gi, '').trim()
   const markers = [...answer.matchAll(/(?:^|\n)(Ollama\s+(?:es|permite|ejecuta|funciona)|En pocas palabras[:,]?)/gi)]
   if (markers.length && /(?:Okay|Wait|The user|Let me|Hmm|First,|So I need)/i.test(answer.slice(0, markers[0].index))) answer = answer.slice(markers[markers.length - 1].index).trim()
-  return answer.replace(/^答[:：]\s*/i, '').trim()
+  return answer.replace(/\\boxed\{([\s\S]*?)\}/gi, '$1').replace(/\\(?:texttt|text)\{([^{}]*)\}/gi, '$1').replace(/^答[:：]\s*/i, '').trim()
 }
 function extractSuggestedProducts(answer, question) {
   const normalized = `${answer} ${question}`.toLowerCase()
@@ -80,13 +72,13 @@ async function ollamaFetch(path, options) {
   }
   throw lastError || Error('Ollama no respondió')
 }
-async function askAI(text = prompt.value) { if (!text.trim() || loading.value) return; messages.value.push({ role: 'user', text }); messages.value = messages.value.slice(-12); prompt.value = ''; loading.value = true
+async function askAI(text = prompt.value) { if (!text.trim() || loading.value) return; messages.value.push({ role: 'user', text }); messages.value = messages.value.slice(-6); prompt.value = ''; loading.value = true
   const wantsSuggestions = isSuggestionRequest(text)
   const context = `Inventario: ${products.value.length} productos, ${units.value} unidades. Productos con stock bajo:\n${lowStock.value.slice(0, 6).map(p => `${p.name}: ${p.stock} u. (mín. ${p.min}, objetivo ${p.target})`).join('\n')}`
   const noThink = /qwen3/i.test(ollamaModel.value || '') ? '/no_think\n' : ''
-  const recent = messages.value.slice(-6, -1).map(m => `${m.role === 'user' ? 'Usuario' : 'Asistente'}: ${m.text}`).join('\n')
-  const fullPrompt = `${noThink}INSTRUCCIONES OBLIGATORIAS: responde ÚNICAMENTE en español si el usuario escribe en español. Entrega directamente la respuesta final, sin razonamientos internos, pensamientos, análisis previo, inglés ni frases como “But”, “The context” o “In Spanish”. Sé claro, completo y breve. Puedes responder preguntas generales simples, pero prioriza el inventario de la ferretería. Para cálculos, devuelve el resultado y una explicación corta.\n\nModelo activo: ${ollamaModel.value || 'modelo local'}\nContexto del inventario:\n${context}\n\nHistorial reciente:\n${recent}\n\nUsuario: ${text}\nAsistente:`
-  try { const r = await ollamaFetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: ollamaModel.value || 'qwen3:4b', stream: false, keep_alive: '5m', options: { num_ctx: 2048, num_predict: 320, temperature: 0.25 }, prompt: fullPrompt }) }); const data = await r.json(); const answer = cleanAnswer(data.response || data.message?.content || data.content || data.output || '', text); if (!answer) throw Error('Respuesta vacía'); if (wantsSuggestions) { extractSuggestedProducts(answer, text); if (!aiSuggestions.value.length) aiSuggestions.value = lowStock.value.slice(0, 6); messages.value.push({ role: 'assistant', text: 'Actualicé la sección “Sugerencias de la IA” con los productos recomendados.' }) } else { messages.value.push({ role: 'assistant', text: answer }) }; messages.value = messages.value.slice(-12); ollamaStatus.value = `Ollama conectado · ${ollamaModel.value || 'modelo local'}` } catch { if (wantsSuggestions) aiSuggestions.value = lowStock.value.slice(0, 6); messages.value.push({ role: 'assistant', text: wantsSuggestions ? 'No pude conectar con Ollama después de reintentar. Verifica que Ollama siga activo.' : 'No pude conectar con Ollama después de reintentar.' }); messages.value = messages.value.slice(-12); ollamaStatus.value = 'Ollama no disponible'; detectOllama() } finally { loading.value = false }
+  const recent = messages.value.slice(-4, -1).map(m => `${m.role === 'user' ? 'Usuario' : 'Asistente'}: ${m.text}`).join('\n')
+  const fullPrompt = `${noThink}INSTRUCCIONES OBLIGATORIAS: responde ÚNICAMENTE en español, nunca en inglés. Entrega directamente la respuesta final, sin razonamientos internos. Sé claro y breve. Para operaciones matemáticas, devuelve solo el resultado y una explicación corta si es necesaria.\n\nInventario actual:\n${context}\n\nHistorial reciente:\n${recent}\n\nUsuario: ${text}\nAsistente:`
+  try { const r = await ollamaFetch('/api/generate', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ model: ollamaModel.value || 'qwen3:4b', stream: false, prompt: fullPrompt, options: { num_ctx: 2048, temperature: 0.25 } }) }); const data = await r.json(); const answer = cleanAnswer(data.response || data.message?.content || data.content || data.output || ''); if (!answer) throw Error(`Respuesta vacía (campos recibidos: ${Object.keys(data).join(', ') || 'ninguno'})`); if (wantsSuggestions) { extractSuggestedProducts(answer, text); if (!aiSuggestions.value.length) aiSuggestions.value = lowStock.value.slice(0, 6); messages.value.push({ role: 'assistant', text: 'Actualicé la sección “Sugerencias de la IA” con los productos recomendados.' }) } else { messages.value.push({ role: 'assistant', text: answer }) }; messages.value = messages.value.slice(-6); ollamaStatus.value = `Ollama conectado · ${ollamaModel.value || 'modelo local'}` } catch (error) { if (wantsSuggestions) aiSuggestions.value = lowStock.value.slice(0, 6); messages.value.push({ role: 'assistant', text: `No pude obtener una respuesta final de ${ollamaModel.value || 'el modelo local'}. ${error.message}. Comprueba que Ollama esté activo y prueba de nuevo.` }); messages.value = messages.value.slice(-6); ollamaStatus.value = 'Ollama no disponible'; detectOllama() } finally { loading.value = false }
 }
 function suggestion(p) { return `¿Cuánto debo comprar de ${p.name}?` }
 async function detectOllama() {
