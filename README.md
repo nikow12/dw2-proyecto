@@ -37,7 +37,7 @@ ollama pull qwen3:4b
 ollama list
 ```
 
-Ollama normalmente atiende en `http://127.0.0.1:11434`. El frontend se conecta únicamente a esa dirección local; no incluye proxy ni backend.
+La aplicación usa automáticamente el host de la URL abierta: una página en `http://192.168.0.3:5173` consulta Ollama en `http://192.168.0.3:11434`, mientras que una página en `http://localhost:5173` consulta `localhost:11434`. Si Ollama está en una máquina distinta al servidor web, se puede sobrescribir con `VITE_OLLAMA_HOST_IP` o `VITE_OLLAMA_URL`. Ollama también debe aceptar conexiones de la red y el firewall debe permitir el puerto `11434`.
 
 ## Instalación
 
@@ -54,6 +54,8 @@ npm run dev
 ```
 
 Abre normalmente `http://localhost:5173`.
+
+Para usar Ollama del host desde una máquina virtual, copia `.env.example` como `.env`, confirma la IP del host y reinicia Vite. Vite no funciona como proxy de Ollama: el navegador se conecta directamente al puerto `11434` del host.
 
 Para permitir acceso desde otros equipos de la red:
 

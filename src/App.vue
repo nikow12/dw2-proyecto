@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import { Boxes, Plus, Search, Sparkles, Trash2, Pencil, X, Send, Bot, PackageOpen, AlertTriangle, CheckCircle2, RefreshCw, Sun, Moon } from 'lucide-vue-next'
-
+// Las rutas ya incluyen /api y son atendidas por Express.
+const ollamaBase = ''
 const seed = [
   { id: 1, name: 'Taladro percutor 650 W', category: 'Herramientas eléctricas', brand: 'Bosch', price: 685, stock: 4, min: 2, target: 8 },
   { id: 2, name: 'Caja de tornillos 1/2 pulgada', category: 'Fijaciones', brand: 'FixPro', price: 42, stock: 8, min: 6, target: 20 },
@@ -20,7 +21,7 @@ const seed = [
   { id: 15, name: 'Disco de corte para metal', category: 'Accesorios eléctricos', brand: 'Dewalt', price: 22, stock: 12, min: 6, target: 24 }
 ]
 const products = ref(JSON.parse(localStorage.getItem('punto-firme-products-v4') || 'null') || seed)
-const ollamaLocalBase = import.meta.env.VITE_OLLAMA_URL || (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1' ? 'http://127.0.0.1:11434' : `http://${window.location.hostname}:11434`)
+
 watch(products, v => localStorage.setItem('punto-firme-products-v4', JSON.stringify(v)), { deep: true })
 const form = ref({ name: '', category: '', brand: '', price: '', stock: '', min: 3, target: 10 })
 const search = ref(''); const category = ref('Todas'); const editing = ref(null); const showChat = ref(false)
@@ -28,7 +29,6 @@ const darkMode = ref(localStorage.getItem('nova-theme') !== 'light')
 const messages = ref([{ role: 'assistant', text: '¡Hola! Soy tu asistente de inventario. Pregúntame qué comprar, qué productos están por agotarse o cómo organizar tus categorías.' }])
 const aiSuggestions = ref([])
 const prompt = ref(''); const loading = ref(false); const ollamaStatus = ref('Detectando Ollama…'); const ollamaModel = ref('')
-const ollamaBase = ollamaLocalBase
 const categories = computed(() => ['Todas', ...new Set(products.value.map(p => p.category))])
 const filtered = computed(() => products.value.filter(p => (category.value === 'Todas' || p.category === category.value) && `${p.name} ${p.brand} ${p.category}`.toLowerCase().includes(search.value.toLowerCase())))
 const lowStock = computed(() => products.value.filter(p => p.stock <= p.min))
@@ -65,14 +65,16 @@ async function ollamaFetch(path, options) {
   let lastError
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
-      const response = await fetch(`${ollamaBase}${path}`, { ...options, signal: AbortSignal.timeout(90000) })
+      const response = await fetch(`${ollamaBase}${path}`, { ...options, signal: AbortSignal.timeout(180000) })
       if (!response.ok) throw Error(`HTTP ${response.status}`)
+      if (path === '/api/generate' && !ollamaModel.value) ollamaModel.value = 'qwen3:4b'
       return response
     } catch (error) { lastError = error; if (attempt === 0) await new Promise(resolve => setTimeout(resolve, 450)) }
   }
   throw lastError || Error('Ollama no respondió')
 }
 async function askAI(text = prompt.value) { if (!text.trim() || loading.value) return; messages.value.push({ role: 'user', text }); messages.value = messages.value.slice(-6); prompt.value = ''; loading.value = true
+  if (!ollamaModel.value) await detectOllama()
   const wantsSuggestions = isSuggestionRequest(text)
   const context = `Inventario: ${products.value.length} productos, ${units.value} unidades. Productos con stock bajo:\n${lowStock.value.slice(0, 6).map(p => `${p.name}: ${p.stock} u. (mín. ${p.min}, objetivo ${p.target})`).join('\n')}`
   const noThink = /qwen3/i.test(ollamaModel.value || '') ? '/no_think\n' : ''
@@ -83,7 +85,7 @@ async function askAI(text = prompt.value) { if (!text.trim() || loading.value) r
 function suggestion(p) { return `¿Cuánto debo comprar de ${p.name}?` }
 async function detectOllama() {
   try {
-    const r = await ollamaFetch('/api/tags', { method: 'GET' })
+    const r = await ollamaFetch('/tags', { method: 'GET' })
     if (!r.ok) throw Error()
     const data = await r.json(); const models = (data.models || []).map(m => m.name).filter(Boolean)
     if (!models.length) throw Error()
@@ -92,6 +94,8 @@ async function detectOllama() {
   } catch { ollamaStatus.value = 'Ollama local no disponible' }
 }
 onMounted(detectOllama)
+watch(showChat, open => { if (open) detectOllama() })
+watch(ollamaModel, model => { if (model) ollamaStatus.value = `Ollama conectado · ${model}` })
 </script>
 
 <template>
