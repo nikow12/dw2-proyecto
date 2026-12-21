@@ -5,7 +5,8 @@ import { fileURLToPath } from 'node:url'
 
 const app = express()
 const PORT = Number(process.env.PORT || 3000)
-const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '')
+const OLLAMA_URL = (
+  process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '')
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 
 app.use(express.json())

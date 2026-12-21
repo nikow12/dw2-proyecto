@@ -85,7 +85,7 @@ async function askAI(text = prompt.value) { if (!text.trim() || loading.value) r
 function suggestion(p) { return `¿Cuánto debo comprar de ${p.name}?` }
 async function detectOllama() {
   try {
-    const r = await ollamaFetch('/tags', { method: 'GET' })
+    const r = await ollamaFetch('/api/tags', { method: 'GET' })
     if (!r.ok) throw Error()
     const data = await r.json(); const models = (data.models || []).map(m => m.name).filter(Boolean)
     if (!models.length) throw Error()
